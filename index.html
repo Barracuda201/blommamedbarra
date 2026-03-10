@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Bildklassificering</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0"></script>
+
+<style>
+body{
+font-family: Arial;
+background:#f5f5f5;
+text-align:center;
+padding:40px;
+}
+
+#preview{
+max-width:300px;
+margin-top:20px;
+}
+
+#result{
+font-size:20px;
+margin-top:20px;
+font-weight:bold;
+}
+
+#debug{
+margin-top:40px;
+background:#222;
+color:#0f0;
+padding:15px;
+font-family:monospace;
+text-align:left;
+max-width:600px;
+margin-left:auto;
+margin-right:auto;
+overflow:auto;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Bildklassificerare</h1>
+
+<input type="file" id="imageUpload" accept="image/*">
+
+<br>
+
+<img id="preview"/>
+
+<div id="result">Ingen bild analyserad ännu</div>
+
+<h2>Debug</h2>
+<div id="debug">Startar...</div>
+
+<script>
+
+const debug = document.getElementById("debug")
+
+function log(msg){
+debug.innerHTML += msg + "<br>"
+}
+
+let model
+
+// KLASSNAMN
+// ÄNDRA dessa till dina träningsklasser
+const classNames = [
+"tusensköna",
+"maskros",
+"ros",
+"solros",
+"tulpan"
+]
+
+async function loadModel(){
+
+log("Laddar modell...")
+
+model = await tf.loadLayersModel("tfjs_model/model.json")
+
+log("Modell laddad!")
+log("Input shape: " + model.inputs[0].shape)
+
+}
+
+async function classifyImage(img){
+
+log("Startar klassificering...")
+
+let tensor = tf.browser.fromPixels(img)
+
+tensor = tf.image.resizeBilinear(tensor,[224,224])
+
+tensor = tensor.div(255)
+
+tensor = tensor.expandDims(0)
+
+const prediction = await model.predict(tensor).data()
+
+log("Prediction array:")
+log(JSON.stringify(prediction))
+
+let maxIndex = 0
+
+for(let i=0;i<prediction.length;i++){
+
+if(prediction[i] > prediction[maxIndex]){
+maxIndex = i
+}
+
+}
+
+let confidence = prediction[maxIndex] * 100
+
+let className = classNames[maxIndex] || ("klass " + maxIndex)
+
+document.getElementById("result").innerHTML =
+"Resultat: <br><b>" + className + "</b><br>" +
+"Säkerhet: " + confidence.toFixed(2) + "%"
+
+log("Klass: " + className)
+log("Säkerhet: " + confidence.toFixed(2) + "%")
+
+}
+
+document
+.getElementById("imageUpload")
+.addEventListener("change",function(event){
+
+const file = event.target.files[0]
+
+const img = document.getElementById("preview")
+
+img.src = URL.createObjectURL(file)
+
+img.onload = () => classifyImage(img)
+
+})
+
+loadModel()
+
+</script>
+
+</body>
+</html>
